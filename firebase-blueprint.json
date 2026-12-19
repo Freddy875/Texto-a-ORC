@@ -1,0 +1,387 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, subscription tier, and 24-hour OCR credit tracking.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Primary email address (PII restricted to owner and admin).",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the sidebar and admin table.",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 512
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "premium", "admin"],
+          "description": "Account subscription tier."
+        },
+        "dailyLimit": {
+          "type": "number",
+          "description": "Max OCR images per 24-hour window (10 free, 50 premium, 9999 admin)."
+        },
+        "dailyUsed": {
+          "type": "number",
+          "description": "Images consumed since last 24-hour reset."
+        },
+        "periodCreditsUsed": {
+          "type": "number",
+          "description": "Images consumed in current monthly/period allowance."
+        },
+        "periodCreditsLimit": {
+          "type": "number",
+          "description": "Max cumulative credits for the period (800 for premium)."
+        },
+        "totalExtractions": {
+          "type": "number",
+          "description": "Lifetime count of extracted images."
+        },
+        "lastUploadAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last OCR upload, used for 24-hour recharge."
+        },
+        "periodResetAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when period credits (800 cap) last reset."
+        },
+        "premiumExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional expiration timestamp for active Premium subscription."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "plan",
+        "dailyLimit",
+        "dailyUsed",
+        "periodCreditsUsed",
+        "periodCreditsLimit",
+        "totalExtractions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OcrExtraction": {
+      "title": "OcrExtraction",
+      "description": "Extracted text record produced from a single uploaded image.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "extractedText": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "charCount": {
+          "type": "number"
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "source": {
+          "type": "string",
+          "enum": ["workspace", "chat"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fileName",
+        "mimeType",
+        "extractedText",
+        "charCount",
+        "wordCount",
+        "language",
+        "source",
+        "createdAt"
+      ]
+    },
+    "TransferRequest": {
+      "title": "TransferRequest",
+      "description": "Manual bank transfer verification request for upgrading to Premium.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "planRequested": {
+          "type": "string",
+          "enum": ["premium"]
+        },
+        "amountMxn": {
+          "type": "number"
+        },
+        "concept": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "receiptFileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "hasReceipt": {
+          "type": "boolean"
+        },
+        "emailNotified": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "userName",
+        "planRequested",
+        "amountMxn",
+        "concept",
+        "receiptFileName",
+        "hasReceipt",
+        "emailNotified",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransferReceipt": {
+      "title": "TransferReceipt",
+      "description": "Compressed transfer proof image isolated from list queries.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["requestId", "userId", "imageDataUrl", "mimeType", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Public pricing, limits, and bank transfer instructions managed by admin.",
+      "type": "object",
+      "properties": {
+        "premiumPriceMxn": {
+          "type": "number"
+        },
+        "freeDailyLimit": {
+          "type": "number"
+        },
+        "premiumDailyLimit": {
+          "type": "number"
+        },
+        "premiumMaxPeriodCredits": {
+          "type": "number"
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "accountHolder": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "clabe": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "transferInstructions": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "premiumPriceMxn",
+        "freeDailyLimit",
+        "premiumDailyLimit",
+        "premiumMaxPeriodCredits",
+        "bankName",
+        "accountHolder",
+        "clabe",
+        "accountNumber",
+        "transferInstructions",
+        "updatedAt"
+      ]
+    },
+    "AdminContact": {
+      "title": "AdminContact",
+      "description": "Private destination email for receiving bank transfer notifications.",
+      "type": "object",
+      "properties": {
+        "notificationEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["notificationEmail", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Role lookup document granting admin privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User account profiles and credit tracking."
+    },
+    "/users/{userId}/extractions/{extractionId}": {
+      "schema": { "$ref": "#/entities/OcrExtraction" },
+      "description": "Per-user OCR extraction history."
+    },
+    "/transferRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/TransferRequest" },
+      "description": "Manual bank transfer requests awaiting admin approval."
+    },
+    "/transferReceipts/{requestId}": {
+      "schema": { "$ref": "#/entities/TransferReceipt" },
+      "description": "Separated compressed transfer receipt images."
+    },
+    "/appConfig/settings": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global pricing, credit limits, and bank transfer details."
+    },
+    "/appConfig/adminContact": {
+      "schema": { "$ref": "#/entities/AdminContact" },
+      "description": "Admin-only email configuration for transfer notifications."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin role grant documents."
+    }
+  }
+}

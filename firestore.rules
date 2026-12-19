@@ -1,0 +1,360 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Helper Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'Fer875NandoSM@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    // ---- Entity Validators ----
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'plan',
+          'dailyLimit', 'dailyUsed', 'periodCreditsUsed', 'periodCreditsLimit',
+          'totalExtractions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'plan',
+          'dailyLimit', 'dailyUsed', 'periodCreditsUsed', 'periodCreditsLimit',
+          'totalExtractions', 'lastUploadAt', 'periodResetAt', 'premiumExpiresAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidOptionalString(data, 'photoURL', 512)
+        && data.plan in ['free', 'premium', 'admin']
+        && data.dailyLimit is number && data.dailyLimit >= 0 && data.dailyLimit <= 100000
+        && data.dailyUsed is number && data.dailyUsed >= 0 && data.dailyUsed <= data.dailyLimit
+        && data.periodCreditsUsed is number && data.periodCreditsUsed >= 0 && data.periodCreditsUsed <= 100000
+        && data.periodCreditsLimit is number && data.periodCreditsLimit >= 0 && data.periodCreditsLimit <= 100000
+        && data.totalExtractions is number && data.totalExtractions >= 0 && data.totalExtractions <= 10000000
+        && isValidOptionalTimestamp(data, 'lastUploadAt')
+        && isValidOptionalTimestamp(data, 'periodResetAt')
+        && isValidOptionalTimestamp(data, 'premiumExpiresAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExtraction(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'fileName', 'mimeType', 'extractedText',
+          'charCount', 'wordCount', 'language', 'source', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'fileName', 'mimeType', 'extractedText',
+          'charCount', 'wordCount', 'language', 'source', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.fileName is string && data.fileName.size() > 0 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType.size() > 0 && data.mimeType.size() <= 64
+        && data.extractedText is string && data.extractedText.size() <= 100000
+        && data.charCount is number && data.charCount >= 0 && data.charCount <= 100000
+        && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 50000
+        && data.language is string && data.language.size() <= 40
+        && data.source in ['workspace', 'chat']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTransferRequest(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'userName', 'planRequested',
+          'amountMxn', 'concept', 'receiptFileName', 'hasReceipt',
+          'emailNotified', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'planRequested',
+          'amountMxn', 'concept', 'receiptFileName', 'hasReceipt',
+          'emailNotified', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() > 3 && data.userEmail.size() <= 254
+        && data.userName is string && data.userName.size() <= 120
+        && data.planRequested == 'premium'
+        && data.amountMxn is number && data.amountMxn >= 1 && data.amountMxn <= 50000
+        && data.concept is string && data.concept.size() <= 160
+        && data.receiptFileName is string && data.receiptFileName.size() > 0 && data.receiptFileName.size() <= 200
+        && data.hasReceipt is bool
+        && data.emailNotified is bool
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidOptionalString(data, 'adminNote', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransferReceipt(data) {
+      return data.keys().hasAll(['requestId', 'userId', 'imageDataUrl', 'mimeType', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'imageDataUrl', 'mimeType', 'createdAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.userId)
+        && data.imageDataUrl is string && data.imageDataUrl.size() > 20 && data.imageDataUrl.size() <= 400000
+        && data.imageDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.mimeType is string && data.mimeType.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'premiumPriceMxn', 'freeDailyLimit', 'premiumDailyLimit', 'premiumMaxPeriodCredits',
+          'bankName', 'accountHolder', 'clabe', 'accountNumber', 'transferInstructions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'premiumPriceMxn', 'freeDailyLimit', 'premiumDailyLimit', 'premiumMaxPeriodCredits',
+          'bankName', 'accountHolder', 'clabe', 'accountNumber', 'transferInstructions', 'updatedAt'
+        ])
+        && data.premiumPriceMxn is number && data.premiumPriceMxn >= 1 && data.premiumPriceMxn <= 50000
+        && data.freeDailyLimit is number && data.freeDailyLimit >= 1 && data.freeDailyLimit <= 1000
+        && data.premiumDailyLimit is number && data.premiumDailyLimit >= 1 && data.premiumDailyLimit <= 10000
+        && data.premiumMaxPeriodCredits is number && data.premiumMaxPeriodCredits >= 1 && data.premiumMaxPeriodCredits <= 100000
+        && data.bankName is string && data.bankName.size() <= 100
+        && data.accountHolder is string && data.accountHolder.size() <= 120
+        && data.clabe is string && data.clabe.size() <= 32
+        && data.accountNumber is string && data.accountNumber.size() <= 32
+        && data.transferInstructions is string && data.transferInstructions.size() <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminContact(data) {
+      return data.keys().hasAll(['notificationEmail', 'updatedAt'])
+        && data.keys().hasOnly(['notificationEmail', 'updatedAt'])
+        && data.notificationEmail is string && data.notificationEmail.size() > 3 && data.notificationEmail.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function is24hElapsed(lastTs) {
+      return lastTs == null || request.time >= lastTs + duration.value(24, 'h');
+    }
+
+    function is7dElapsed(lastTs) {
+      return lastTs == null || request.time >= lastTs + duration.value(168, 'h');
+    }
+
+    function isValidUserUsageUpdate() {
+      return incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().plan == existing().plan
+        && incoming().dailyLimit == existing().dailyLimit
+        && incoming().periodCreditsLimit == existing().periodCreditsLimit
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'dailyUsed', 'periodCreditsUsed', 'totalExtractions', 'lastUploadAt', 'periodResetAt', 'updatedAt'
+            ])
+            && incoming().lastUploadAt == request.time
+            && incoming().totalExtractions >= existing().totalExtractions
+            && (
+              (incoming().dailyUsed > existing().dailyUsed && incoming().dailyUsed <= existing().dailyLimit)
+              || (is24hElapsed(existing().get('lastUploadAt', null)) && incoming().dailyUsed >= 1 && incoming().dailyUsed <= existing().dailyLimit)
+            )
+            && (
+              (incoming().periodCreditsUsed >= existing().periodCreditsUsed && incoming().periodCreditsUsed <= existing().periodCreditsLimit)
+              || (is7dElapsed(existing().get('periodResetAt', null)) && incoming().periodResetAt == request.time && incoming().periodCreditsUsed >= 1 && incoming().periodCreditsUsed <= existing().periodCreditsLimit)
+            )
+          )
+        );
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().dailyUsed == 0
+        && incoming().periodCreditsUsed == 0
+        && incoming().totalExtractions == 0
+        && (
+          (isBootstrappedAdmin() && incoming().plan == 'admin' && incoming().dailyLimit == 9999 && incoming().periodCreditsLimit == 100000)
+          || (incoming().plan == 'free' && incoming().dailyLimit == 10 && incoming().periodCreditsLimit == 10000)
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (
+          (isAdmin()
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time)
+          || (isOwner(userId) && isValidUserUsageUpdate())
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Master Gate on subcollection: parent user doc must exist and belong to owner or admin
+      match /extractions/{extractionId} {
+        allow get: if isValidId(userId) && isValidId(extractionId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && (resource.data.userId == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(extractionId)
+          && isValidExtraction(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isOwner(userId)
+          && incoming().userId == userId
+          && incoming().id == extractionId
+          && incoming().createdAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(extractionId)
+          && isValidExtraction(incoming())
+          && (isOwner(userId) || isAdmin())
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['extractedText', 'charCount', 'wordCount']);
+
+        allow delete: if isValidId(userId) && isValidId(extractionId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /transferRequests/{requestId} {
+      allow get: if isValidId(requestId)
+        && isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidTransferRequest(incoming())
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && incoming().id == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(requestId)
+        && isValidTransferRequest(incoming())
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /transferReceipts/{requestId} {
+      allow get: if isValidId(requestId)
+        && isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidTransferReceipt(incoming())
+        && incoming().requestId == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/transferRequests/$(requestId))
+        && getAfter(/databases/$(database)/documents/transferRequests/$(requestId)).data.userId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /appConfig/settings {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, update: if isSignedIn()
+        && isValidAppSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /appConfig/adminContact {
+      allow get: if isSignedIn() && isAdmin();
+      allow list: if false;
+      allow create, update: if isSignedIn()
+        && isValidAdminContact(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(adminUid)
+        && isValidAdminRole(incoming())
+        && isBootstrappedAdmin()
+        && incoming().uid == adminUid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isBootstrappedAdmin();
+    }
+  }
+}

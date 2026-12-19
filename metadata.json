@@ -1,0 +1,6 @@
+{
+  "name": "TextoOCR",
+  "description": "Aplicación OCR para extraer texto de imágenes con chat flotante en modo burbuja, cuentas con Firebase, créditos recargables cada 24 horas y gestión de planes Premium por transferencia bancaria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

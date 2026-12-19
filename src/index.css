@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #070607;
+  --color-canvas: #0b090a;
+  --color-surface: #141112;
+  --color-surface-elevated: #1c1819;
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-border-crimson: rgba(225, 29, 46, 0.42);
+  --color-crimson: #dc1d2e;
+  --color-crimson-bright: #ef233c;
+  --color-crimson-deep: #3d0910;
+  --color-ink: #f6f4f4;
+  --color-ink-muted: #a69ea0;
+  --color-ink-dim: #736b6d;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  * {
+    border-color: var(--color-border-subtle);
+  }
+}
+
+.hero-crimson-panel {
+  background: linear-gradient(125deg, #2d090e 0%, #190d0f 45%, #120f10 100%);
+  border: 1px solid rgba(225, 29, 46, 0.45);
+}
+
+.sidebar-active-glow {
+  background: linear-gradient(90deg, #4b0d15 0%, #2a0a0f 65%, #1a0c0e 100%);
+  border: 1px solid rgba(225, 29, 46, 0.35);
+}
+
+.floating-chat-shell {
+  background-color: #0e0c0d;
+  border: 1px solid rgba(225, 29, 46, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(225, 29, 46, 0.14);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0b090a;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c2527;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #463a3e;
+}
